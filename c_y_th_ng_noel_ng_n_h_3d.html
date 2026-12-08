@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cây Thông Noel Ngân Hà 3D</title>
+    <!-- Tải Tailwind CSS và Font Inter -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #010207;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #spaceCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        #spaceCanvas:active {
+            cursor: grabbing;
+        }
+        /* Thanh trượt tùy chỉnh mượt mà */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.14);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Hiệu ứng hộp quà ngoài sảnh */
+        @keyframes giftFloat {
+            0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+            50% { transform: translateY(-14px) rotate(1.5deg); }
+        }
+        @keyframes giftGlowPulse {
+            0%, 100% { opacity: 0.55; transform: scale(0.95); }
+            50% { opacity: 0.95; transform: scale(1.12); }
+        }
+        @keyframes giftShake {
+            0%, 100% { transform: rotate(0deg) scale(1.04); }
+            20% { transform: rotate(-5deg) scale(1.06); }
+            40% { transform: rotate(5deg) scale(1.08); }
+            60% { transform: rotate(-4deg) scale(1.06); }
+            80% { transform: rotate(3deg) scale(1.04); }
+        }
+        .gift-float {
+            animation: giftFloat 3.4s ease-in-out infinite;
+        }
+        .gift-glow {
+            animation: giftGlowPulse 2.8s ease-in-out infinite;
+        }
+        #giftBoxBtn:hover .gift-float {
+            animation: giftShake 0.65s ease-in-out infinite;
+        }
+        .gift-lid {
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+            transform-origin: center bottom;
+        }
+        .gift-opening .gift-lid {
+            transform: translateY(-72px) rotate(-18deg) scale(1.08);
+            opacity: 0;
+        }
+        .gift-body {
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+        }
+        .gift-opening .gift-body {
+            transform: scale(1.22);
+            opacity: 0;
+        }
+        .gift-burst {
+            transition: transform 0.7s ease-out, opacity 0.7s ease-out;
+            transform: scale(0.2);
+            opacity: 0;
+        }
+        .gift-opening .gift-burst {
+            transform: scale(2.8);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased">
+
+    <!-- Canvas 3D toàn màn hình -->
+    <canvas id="spaceCanvas"></canvas>
+
+    <!-- Sảnh chờ: Màn hình ấn vào để mở quà -->
+    <section id="giftLobby" class="fixed inset-0 z-30 flex flex-col items-center justify-center px-6 text-center bg-slate-950/35 backdrop-blur-[2px] transition-all duration-700">
+        <!-- Dòng chào đầu sảnh -->
+        <div class="mb-7 space-y-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300/30 bg-fuchsia-500/15 px-3.5 py-1 text-xs font-medium text-fuchsia-200 backdrop-blur-md">
+                <span>✨</span>
+                <span>Giáng Sinh An Lành</span>
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-amber-200 via-fuchsia-200 to-sky-200 bg-clip-text text-transparent drop-shadow-[0_2px_18px_rgba(192,132,252,0.45)]">
+                Bạn có một món quà đặc biệt
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300/85 max-w-md mx-auto">
+                Chạm vào hộp quà bên dưới để mở ra không gian Cây Thông Ngân Hà 3D lung linh
+            </p>
+        </div>
+
+        <!-- Nút hộp quà tương tác -->
+        <button id="giftBoxBtn" type="button" aria-label="Ấn vào để mở quà Giáng Sinh"
+            class="group relative flex flex-col items-center justify-center focus:outline-none cursor-pointer p-4">
+            <!-- Hào quang phát sáng phía sau hộp quà -->
+            <div class="gift-glow pointer-events-none absolute w-52 h-52 sm:w-64 sm:h-64 rounded-full bg-gradient-to-tr from-fuchsia-500/35 via-sky-400/30 to-amber-300/35 blur-3xl"></div>
+            <!-- Tia sáng bung nở khi mở nắp -->
+            <div class="gift-burst pointer-events-none absolute w-40 h-40 rounded-full bg-gradient-to-r from-white via-amber-200 to-fuchsia-300 blur-2xl"></div>
+
+            <!-- Hộp quà SVG nổi 3D -->
+            <div class="gift-float relative w-40 h-40 sm:w-48 sm:h-48 drop-shadow-[0_18px_35px_rgba(168,85,247,0.45)]">
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="boxMain" x1="35" y1="85" x2="165" y2="180" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#c026d3"/>
+                            <stop offset="50%" stop-color="#7c3aed"/>
+                            <stop offset="100%" stop-color="#312e81"/>
+                        </linearGradient>
+                        <linearGradient id="boxLidGrad" x1="25" y1="58" x2="175" y2="95" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#e879f9"/>
+                            <stop offset="55%" stop-color="#9333ea"/>
+                            <stop offset="100%" stop-color="#4f46e5"/>
+                        </linearGradient>
+                        <linearGradient id="ribbonGold" x1="85" y1="25" x2="115" y2="180" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#fef08a"/>
+                            <stop offset="50%" stop-color="#facc15"/>
+                            <stop offset="100%" stop-color="#f59e0b"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Thân hộp quà -->
+                    <g class="gift-body">
+                        <rect x="38" y="88" width="124" height="88" rx="14" fill="url(#boxMain)" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+                        <!-- Dải ruy băng dọc -->
+                        <rect x="88" y="88" width="24" height="88" fill="url(#ribbonGold)"/>
+                        <!-- Ánh bóng nhẹ bên trái thân hộp -->
+                        <rect x="46" y="96" width="14" height="72" rx="7" fill="rgba(255,255,255,0.14)"/>
+                    </g>
+
+                    <!-- Nắp hộp quà & Nơ vàng -->
+                    <g class="gift-lid">
+                        <!-- Nơ trái & phải -->
+                        <path d="M100 62 C78 24, 42 36, 56 60 C65 74, 88 68, 100 62 Z" fill="url(#ribbonGold)" stroke="#fef9c3" stroke-width="1.5"/>
+                        <path d="M100 62 C122 24, 158 36, 144 60 C135 74, 112 68, 100 62 Z" fill="url(#ribbonGold)" stroke="#fef9c3" stroke-width="1.5"/>
+                        <circle cx="100" cy="60" r="10" fill="#fef08a" stroke="#f59e0b" stroke-width="2"/>
+                        <!-- Nắp hộp -->
+                        <rect x="28" y="60" width="144" height="32" rx="10" fill="url(#boxLidGrad)" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+                        <!-- Ruy băng trên nắp -->
+                        <rect x="88" y="60" width="24" height="32" fill="url(#ribbonGold)"/>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Nhãn kêu gọi hành động -->
+            <span class="mt-6 inline-flex items-center gap-2 rounded-full border border-amber-200/50 bg-gradient-to-r from-fuchsia-500/30 via-purple-500/30 to-sky-500/30 px-6 py-2.5 text-sm font-semibold text-amber-100 shadow-[0_0_25px_rgba(232,121,249,0.4)] backdrop-blur-md transition-all group-hover:scale-105 group-hover:border-amber-200/80 group-active:scale-95">
+                <span>🎁</span>
+                <span>Ấn vào để mở quà</span>
+            </span>
+        </button>
+    </section>
+
+    <!-- Tiêu đề và phụ đề trạng thái ở góc trên trái -->
+    <header id="mainHeader" class="pointer-events-none fixed top-4 left-4 right-4 sm:right-auto z-10 flex flex-col gap-1 opacity-0 transition-opacity duration-700">
+        <div class="inline-flex items-center gap-2.5 self-start rounded-2xl border border-white/10 bg-slate-950/45 px-4 py-2.5 backdrop-blur-md shadow-lg">
+            <span class="text-xl leading-none">🌌</span>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight bg-gradient-to-r from-fuchsia-200 via-sky-200 to-amber-200 bg-clip-text text-transparent">
+                    Cây Thông Ngân Hà 3D
+                </h1>
+                <p id="phaseSubtitle" class="text-[11px] sm:text-xs text-sky-200/80 font-medium">
+                    Đang mở cổng dải Ngân Hà...
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hướng dẫn tương tác tinh tế ở góc dưới trái (Desktop) -->
+    <div id="desktopHint" class="pointer-events-none fixed bottom-4 left-4 z-10 hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/45 px-3.5 py-1.5 text-xs text-slate-300/85 backdrop-blur-md opacity-0 transition-opacity duration-700">
+        <span class="inline-block w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+        <span>Kéo để xoay 3D • Cuộn để thu phóng</span>
+    </div>
+    <!-- Bảng điều khiển kính mờ (Glassmorphism) mặc định thu gọn -->
+    <aside id="controlPanel" class="fixed bottom-3 right-3 z-20 w-auto rounded-xl border border-white/15 bg-slate-950/60 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.65)] transition-all duration-300 opacity-0 pointer-events-none">
+        <!-- Thanh tiêu đề bảng điều khiển (ấn vào để mở/thu gọn) -->
+        <div id="panelHeader" role="button" tabindex="0" aria-label="Mở rộng hoặc thu gọn bảng điều khiển"
+            class="flex items-center justify-between gap-2.5 px-3 py-2 cursor-pointer select-none">
+            <div class="flex items-center gap-1.5">
+                <span class="text-sm">🎄</span>
+                <span class="text-xs font-semibold text-slate-100">Điều Khiển</span>
+            </div>
+            <button id="togglePanelBtn" type="button" aria-label="Thu gọn hoặc mở rộng bảng điều khiển"
+                class="flex items-center justify-center w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 transition-colors">
+                <span id="togglePanelIcon" class="text-[11px] font-bold">+</span>
+            </button>
+        </div>
+
+        <!-- Nội dung điều khiển (mặc định ẩn) -->
+        <div id="panelBody" class="hidden p-2.5 space-y-2 max-h-[65vh] overflow-y-auto">
+            <!-- Nút phát lại hiệu ứng xuất hiện từ xa & quay lại sảnh quà -->
+            <div class="grid grid-cols-2 gap-1.5">
+                <button id="replayIntroBtn" type="button"
+                    class="w-full flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-400/40 bg-gradient-to-r from-sky-500/25 via-indigo-500/25 to-purple-500/25 hover:from-sky-500/35 hover:to-purple-500/35 text-sky-100 shadow-sm transition-all active:scale-95">
+                    <span>🚀</span>
+                    <span>Phát lại</span>
+                </button>
+                <button id="backToLobbyBtn" type="button"
+                    class="w-full flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-300/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 shadow-sm transition-all active:scale-95">
+                    <span>🎁</span>
+                    <span>Mở quà</span>
+                </button>
+            </div>
+
+            <!-- 4 Chế độ màu đèn LED -->
+            <div class="space-y-1">
+                <label class="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                    Đèn LED xoắn ốc
+                </label>
+                <div class="grid grid-cols-2 gap-1" id="ledModeGroup">
+                    <button type="button" data-mode="galaxy"
+                        class="led-mode-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-sky-400/60 bg-sky-500/25 text-sky-100 transition-all active:scale-95">
+                        🌌 Ngân Hà
+                    </button>
+                    <button type="button" data-mode="gold"
+                        class="led-mode-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 transition-all active:scale-95">
+                        ✨ Vàng Kim
+                    </button>
+                    <button type="button" data-mode="ice"
+                        class="led-mode-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 transition-all active:scale-95">
+                        ❄️ Băng Giá
+                    </button>
+                    <button type="button" data-mode="aurora"
+                        class="led-mode-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 transition-all active:scale-95">
+                        🌈 Cực Quang
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh trượt tốc độ đèn LED -->
+            <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-300">Tốc độ LED</span>
+                    <span id="ledSpeedValue" class="font-semibold text-sky-300">1.0x</span>
+                </div>
+                <input id="ledSpeedSlider" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+            </div>
+
+            <!-- Thanh trượt mật độ tuyết 3D -->
+            <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-300">Tuyết 3D</span>
+                    <span id="snowCountValue" class="font-semibold text-sky-300">320</span>
+                </div>
+                <input id="snowCountSlider" type="range" min="0" max="320" step="10" value="320" class="w-full">
+            </div>
+
+            <!-- Nút Tự động xoay & Âm thanh -->
+            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                <button id="autoRotateBtn" type="button"
+                    class="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-300/50 bg-sky-400/20 text-sky-100 transition-all active:scale-95">
+                    <span>🔄</span>
+                    <span id="autoRotateLabel">Xoay: Bật</span>
+                </button>
+                <button id="musicToggleBtn" type="button"
+                    class="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/10 hover:bg-white/15 text-slate-100 transition-all active:scale-95">
+                    <span id="musicIcon">🔇</span>
+                    <span id="musicLabel">Nhạc: Tắt</span>
+                </button>
+            </div>
+
+            <!-- Nút Bật / Tắt Mưa lời chúc -->
+            <button id="wishToggleBtn" type="button"
+                class="w-full flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-fuchsia-300/50 bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-100 transition-all active:scale-95">
+                <span>💌</span>
+                <span id="wishToggleLabel">Lời chúc: Bật</span>
+            </button>
+
+            <!-- Hướng dẫn ngắn trên mobile -->
+            <p class="sm:hidden text-center text-[10px] text-slate-400">
+                Vuốt xoay 3D • Chụm thu phóng
+            </p>
+        </div>
+    </aside>
+
+    <script>
+        /**
+         * =====================================================================
+         * ENGINE NGÂN HÀ 3D THUẦN HTML5 CANVAS - CÂY THÔNG NOEL NGÂN HÀ 3D
+         * =====================================================================
+         */
+        (function () {
+            const canvas = document.getElementById('spaceCanvas');
+            const ctx = canvas.getContext('2d');
+            const phaseSubtitle = document.getElementById('phaseSubtitle');
+
+            // Trạng thái chung của ứng dụng
+            const state = {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+                time: 0,
+                introTime: 0,
+                isOpened: false,
+                ledMode: 'galaxy', // 'galaxy' | 'gold' | 'ice' | 'aurora'
+                ledSpeed: 1.0,
+                snowCount: 320,
+                autoRotate: true,
+                musicPlaying: false,
+                showWishes: true,
+                // Trạng thái bay êm ái từ rất xa ngay chính giữa màn hình
+                treeZOffset: 4200
+            };
+
+            // Bộ đệm Sprite (Offscreen Canvas) giúp loại bỏ createRadialGradient & shadowBlur mỗi frame -> siêu mượt 60FPS
+            const spriteCache = {
+                glow: new Map(),
+                cross: new Map(),
+                nebula: new Map(),
+                wishes: new Map(),
+                bgCanvas: null
+            };
+
+            function getGlowSprite(color) {
+                if (spriteCache.glow.has(color)) return spriteCache.glow.get(color);
+                const size = 32;
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const gctx = c.getContext('2d');
+                const half = size * 0.5;
+                const grad = gctx.createRadialGradient(half, half, 0.5, half, half, half);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.32, color);
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                gctx.fillStyle = grad;
+                gctx.fillRect(0, 0, size, size);
+                spriteCache.glow.set(color, c);
+                return c;
+            }
+
+            function getStarCrossSprite(color) {
+                if (spriteCache.cross.has(color)) return spriteCache.cross.get(color);
+                const size = 48;
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const gctx = c.getContext('2d');
+                const half = size * 0.5;
+
+                const grad = gctx.createRadialGradient(half, half, 0.5, half, half, half * 0.55);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.4, color);
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                gctx.fillStyle = grad;
+                gctx.beginPath();
+                gctx.arc(half, half, half * 0.55, 0, Math.PI * 2);
+                gctx.fill();
+
+                gctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                gctx.lineWidth = 1.4;
+                gctx.beginPath();
+                gctx.moveTo(2, half);
+                gctx.lineTo(size - 2, half);
+                gctx.moveTo(half, 2);
+                gctx.lineTo(half, size - 2);
+                gctx.stroke();
+
+                spriteCache.cross.set(color, c);
+                return c;
+            }
+
+            function getNebulaSprite(color) {
+                if (spriteCache.nebula.has(color)) return spriteCache.nebula.get(color);
+                const size = 96;
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const gctx = c.getContext('2d');
+                const half = size * 0.5;
+                const grad = gctx.createRadialGradient(half, half, 1, half, half, half);
+                grad.addColorStop(0, color);
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                gctx.fillStyle = grad;
+                gctx.fillRect(0, 0, size, size);
+                spriteCache.nebula.set(color, c);
+                return c;
+            }
+
+            function getWishSprite(text, color) {
+                const key = text + '|' + color;
+                if (spriteCache.wishes.has(key)) return spriteCache.wishes.get(key);
+                const baseSize = 26;
+                const c = document.createElement('canvas');
+                const tctx = c.getContext('2d');
+                tctx.font = `600 ${baseSize}px 'Inter', sans-serif`;
+                const metrics = tctx.measureText(text);
+                const pad = 20;
+                c.width = Math.ceil(metrics.width + pad * 2);
+                c.height = Math.ceil(baseSize * 1.6 + pad * 2);
+
+                tctx.font = `600 ${baseSize}px 'Inter', sans-serif`;
+                tctx.textAlign = 'center';
+                tctx.textBaseline = 'middle';
+                tctx.shadowColor = color;
+                tctx.shadowBlur = 12;
+                tctx.fillStyle = color;
+                tctx.fillText(text, c.width * 0.5, c.height * 0.5);
+
+                const item = { canvas: c, baseSize: baseSize };
+                spriteCache.wishes.set(key, item);
+                return item;
+            }
+
+            function buildBackgroundCache() {
+                const w = state.width;
+                const h = state.height;
+                if (w <= 0 || h <= 0) {
+                    spriteCache.bgCanvas = null;
+                    return;
+                }
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                const bctx = c.getContext('2d');
+
+                const bgGrad = bctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.88);
+                bgGrad.addColorStop(0, '#0d0b26');
+                bgGrad.addColorStop(0.45, '#050616');
+                bgGrad.addColorStop(1, '#010106');
+                bctx.fillStyle = bgGrad;
+                bctx.fillRect(0, 0, w, h);
+
+                bctx.save();
+                bctx.globalCompositeOperation = 'lighter';
+                bctx.translate(w * 0.5, h * 0.5);
+                bctx.rotate(-0.42);
+                const mwGrad = bctx.createLinearGradient(0, -h * 0.42, 0, h * 0.42);
+                mwGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+                mwGrad.addColorStop(0.32, 'rgba(99, 102, 241, 0.08)');
+                mwGrad.addColorStop(0.5, 'rgba(192, 132, 252, 0.14)');
+                mwGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.08)');
+                mwGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                bctx.fillStyle = mwGrad;
+                bctx.fillRect(-w, -h * 0.42, w * 2, h * 0.84);
+                bctx.restore();
+
+                spriteCache.bgCanvas = c;
+            }
+
+            // =================================================================
+            // 1. CẤU HÌNH CAMERA 3D, KÍCH THƯỚC CÂY THÔNG & CÁC HÀM TOÁN HỌC
+            // =================================================================
+            const camera = {
+                yaw: 0,
+                targetYaw: 0,
+                pitch: 0.22,
+                targetPitch: 0.22,
+                distance: 650,
+                targetDistance: 580,
+                fov: 740
+            };
+
+            const pointer = {
+                isDragging: false,
+                lastX: 0,
+                lastY: 0,
+                pinchDist: 0
+            };
+
+            let cosYaw = 1, sinYaw = 0, cosPitch = 1, sinPitch = 0;
+            function updateCameraTrig() {
+                cosYaw = Math.cos(camera.yaw);
+                sinYaw = Math.sin(camera.yaw);
+                cosPitch = Math.cos(camera.pitch);
+                sinPitch = Math.sin(camera.pitch);
+            }
+
+            // Kích thước cây thông Ngân Hà 3D căn giữa tâm màn hình (Y = 0)
+            const TREE_HEIGHT = 440;
+            const TREE_BASE_Y = -TREE_HEIGHT * 0.5;
+            const TREE_TOP_Y = TREE_HEIGHT * 0.5;
+            const TREE_MAX_RADIUS = 195;
+
+            // Các mảng dữ liệu 3D
+            let spaceStars = [];
+            let galaxyDiskStars = [];
+            let nebulaClouds = [];
+            let treeParticles = [];
+            let ledBulbs = [];
+            let snow3D = [];
+            let fallingWishes = [];
+            const shootingStars = [];
+
+            // Danh sách lời chúc Giáng Sinh & Năm Mới rơi như mưa
+            const WISH_MESSAGES = [
+                'Giáng Sinh An Lành ✨',
+                'Merry Christmas 🎄',
+                'Hạnh Phúc & Bình An ❄️',
+                'Vạn Sự Như Ý 🌟',
+                'Ấm Áp Yêu Thương 💖',
+                'Năm Mới Rực Rỡ 🌌',
+                'Mọi Điều Tốt Đẹp 🎁',
+                'Niềm Vui Tràn Đầy 🔔',
+                'Sức Khỏe Dồi Dào 💫',
+                'May Mắn Cả Năm ⭐'
+            ];
+
+            // Các hàm Easing mượt mà
+            function clamp01(v) {
+                return v < 0 ? 0 : (v > 1 ? 1 : v);
+            }
+            function easeOutCubic(t) {
+                return 1 - Math.pow(1 - t, 3);
+            }
+            function easeOutExpo(t) {
+                return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+            }
+            function easeInOutCubic(t) {
+                return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            }
+            function easeInOutQuad(t) {
+                return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            }
+
+            // extraDepth đẩy toàn bộ cụm cây/Ngân Hà lùi xa dọc trục nhìn của camera -> luôn nằm chính giữa màn hình
+            function project3D(x, y, z, extraDepth = 0) {
+                const x1 = x * cosYaw - z * sinYaw;
+                const z1 = x * sinYaw + z * cosYaw;
+
+                const y2 = y * cosPitch - z1 * sinPitch;
+                const z2 = y * sinPitch + z1 * cosPitch;
+
+                const depth = z2 + camera.distance + extraDepth;
+                if (depth < 35) return null;
+
+                const scale = camera.fov / depth;
+                return {
+                    sx: state.width * 0.5 + x1 * scale,
+                    sy: state.height * 0.5 - y2 * scale,
+                    scale: scale,
+                    depth: depth
+                };
+            }
+
+            // =================================================================
+            // 2. KHỞI TẠO KHÔNG GIAN NGÂN HÀ & CÂY THÔNG TINH VÂN 3D
+            // =================================================================
+            function initSpaceStars() {
+                spaceStars = [];
+                const starColors = ['#ffffff', '#e0f2fe', '#ddd6fe', '#fbcfe8', '#fef08a', '#93c5fd'];
+                for (let i = 0; i < 420; i++) {
+                    spaceStars.push({
+                        x: (Math.random() - 0.5) * 3400,
+                        y: (Math.random() - 0.5) * 2300,
+                        z: Math.random() * 2600 - 950,
+                        size: 0.7 + Math.random() * 2.1,
+                        color: starColors[Math.floor(Math.random() * starColors.length)],
+                        twinkle: Math.random() * Math.PI * 2,
+                        twinkleSpeed: 1.4 + Math.random() * 3.2
+                    });
+                }
+            }
+
+            function initGalaxyAndTree3D() {
+                galaxyDiskStars = [];
+                nebulaClouds = [];
+                treeParticles = [];
+                ledBulbs = [];
+
+                // 2.1 ĐĨA NGÂN HÀ XOẮN ỐC 4 CÁNH TAY KHỔNG LỒ & TRẢI RỘNG (tối ưu số hạt nhưng tăng độ sáng)
+                const arms = 4;
+                const diskStarCount = 860;
+                for (let i = 0; i < diskStarCount; i++) {
+                    const armIndex = i % arms;
+                    const distNorm = Math.pow(Math.random(), 1.25);
+                    const radius = 45 + distNorm * 760;
+                    const spiralTwist = distNorm * 4.9;
+                    const spread = (Math.random() - 0.5) * (0.48 + distNorm * 1.05);
+                    const baseAngle = (armIndex / arms) * Math.PI * 2 + spiralTwist + spread;
+
+                    const yThickness = (1 - distNorm * 0.6) * 42;
+                    const yOffset = (Math.random() - 0.5) * yThickness;
+
+                    let color;
+                    if (distNorm < 0.22) {
+                        const coreCols = ['#ffffff', '#fef9c3', '#fbcfe8'];
+                        color = coreCols[Math.floor(Math.random() * coreCols.length)];
+                    } else if (distNorm < 0.55) {
+                        const midCols = ['#e879f9', '#c084fc', '#818cf8', '#7dd3fc'];
+                        color = midCols[Math.floor(Math.random() * midCols.length)];
+                    } else {
+                        const outerCols = ['#38bdf8', '#6366f1', '#a855f7', '#bae6fd'];
+                        color = outerCols[Math.floor(Math.random() * outerCols.length)];
+                    }
+
+                    // Vị trí phân tán ban đầu ngoài không gian trước khi gom lại thành đĩa Ngân Hà
+                    const scatterDist = 520 + Math.random() * 1150;
+                    const scatterTheta = Math.random() * Math.PI * 2;
+                    const scatterPhi = (Math.random() - 0.5) * Math.PI * 0.85;
+
+                    galaxyDiskStars.push({
+                        radius: radius,
+                        angle: baseAngle,
+                        y: TREE_BASE_Y - 15 + yOffset,
+                        distNorm: distNorm,
+                        size: (1 - distNorm * 0.4) * (1.8 + Math.random() * 2.8),
+                        color: color,
+                        twinkle: Math.random() * Math.PI * 2,
+                        twinkleSpeed: 1.5 + Math.random() * 3.0,
+                        isSparkle: Math.random() < 0.08,
+                        startX: Math.cos(scatterTheta) * Math.cos(scatterPhi) * scatterDist,
+                        startY: Math.sin(scatterPhi) * scatterDist * 0.75,
+                        startZ: Math.sin(scatterTheta) * Math.cos(scatterPhi) * scatterDist,
+                        gatherDelay: distNorm * 0.45 + Math.random() * 0.35
+                    });
+                }
+
+                // 2.2 CÁC ĐÁM MÂY TINH VÂN LỚN XOAY THEO ĐĨA NGÂN HÀ
+                const cloudColors = [
+                    'rgba(168, 85, 247, 0.26)',
+                    'rgba(56, 189, 248, 0.24)',
+                    'rgba(236, 72, 153, 0.22)',
+                    'rgba(99, 102, 241, 0.24)'
+                ];
+                for (let i = 0; i < 36; i++) {
+                    const armIndex = i % arms;
+                    const distNorm = 0.12 + Math.random() * 0.78;
+                    const radius = 75 + distNorm * 580;
+                    const angle = (armIndex / arms) * Math.PI * 2 + distNorm * 4.6 + (Math.random() - 0.5) * 0.45;
+                    nebulaClouds.push({
+                        radius: radius,
+                        angle: angle,
+                        y: TREE_BASE_Y - 20 + (Math.random() - 0.5) * 24,
+                        size: 95 + Math.random() * 125,
+                        color: cloudColors[i % cloudColors.length]
+                    });
+                }
+
+                // 2.3 CÂY THÔNG NGÂN HÀ LỚN (KẾT TINH TỪ BỤI SAO & CÁC DẢI XOẮN ỐC ÁNH SÁNG)
+                const treeStarCount = 1150;
+                const treeSpiralArms = 5;
+                for (let i = 0; i < treeStarCount; i++) {
+                    const u = Math.pow(Math.random(), 0.78);
+                    const y = TREE_BASE_Y + u * TREE_HEIGHT;
+                    const coneR = (1 - u) * TREE_MAX_RADIUS;
+
+                    const isRibbon = Math.random() < 0.72;
+                    let r, angle;
+                    if (isRibbon) {
+                        const arm = i % treeSpiralArms;
+                        angle = (arm / treeSpiralArms) * Math.PI * 2 + u * Math.PI * 6.5 + (Math.random() - 0.5) * 0.55;
+                        r = coneR * (0.82 + Math.random() * 0.26);
+                    } else {
+                        angle = Math.random() * Math.PI * 2;
+                        r = coneR * Math.sqrt(Math.random()) * 0.86;
+                    }
+
+                    const palette = ['#e0f2fe', '#7dd3fc', '#38bdf8', '#c084fc', '#e879f9', '#34d399', '#fef08a', '#ffffff'];
+                    const colorIndex = Math.floor(Math.random() * palette.length);
+
+                    // Vị trí phân tán 3D ban đầu xung quanh tâm để gom dần lại tạo hình cây thông
+                    const scatterR = 420 + Math.random() * 1100;
+                    const scatterTheta = Math.random() * Math.PI * 2;
+                    const scatterPhi = (Math.random() - 0.5) * Math.PI;
+
+                    treeParticles.push({
+                        u: u,
+                        baseR: r,
+                        baseAngle: angle,
+                        ty: y,
+                        size: isRibbon ? (2.0 + Math.random() * 2.8) : (1.5 + Math.random() * 2.2),
+                        color: palette[colorIndex],
+                        twinkle: Math.random() * Math.PI * 2,
+                        twinkleSpeed: 2.0 + Math.random() * 3.5,
+                        gatherDelay: u * 0.55 + Math.random() * 0.35,
+                        startX: Math.cos(scatterTheta) * Math.cos(scatterPhi) * scatterR,
+                        startY: Math.sin(scatterPhi) * scatterR * 0.85,
+                        startZ: Math.sin(scatterTheta) * Math.cos(scatterPhi) * scatterR,
+                        swirlSign: Math.random() < 0.5 ? 1 : -1,
+                        isStarCross: Math.random() < 0.065
+                    });
+                }
+
+                // 2.4 DẢI ĐÈN LED XOẮN ỐC KÉP NGÂN HÀ
+                const totalBulbs = 200;
+                const turns = 7.5;
+                for (let i = 0; i < totalBulbs; i++) {
+                    const stream = i % 2;
+                    const t = i / (totalBulbs - 1);
+                    const y = TREE_BASE_Y + 8 + t * (TREE_HEIGHT - 12);
+                    const radius = (1 - t) * (TREE_MAX_RADIUS + 14) + 5;
+                    const angle = t * Math.PI * 2 * turns + stream * Math.PI;
+                    ledBulbs.push({
+                        index: i,
+                        stream: stream,
+                        t: t,
+                        y: y,
+                        radius: radius,
+                        angle: angle
+                    });
+                }
+            }
+
+            function createSnowParticle3D(randomY = false) {
+                return {
+                    x: (Math.random() - 0.5) * 1450,
+                    y: randomY ? (Math.random() - 0.5) * 950 : 480 + Math.random() * 180,
+                    z: (Math.random() - 0.5) * 1450,
+                    vy: -(22 + Math.random() * 40),
+                    driftAmp: 14 + Math.random() * 24,
+                    driftFreq: 0.55 + Math.random() * 1.1,
+                    phase: Math.random() * Math.PI * 2,
+                    size: 1.7 + Math.random() * 3.2,
+                    isCrystal: Math.random() < 0.3,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 1.6
+                };
+            }
+
+            function syncSnow3D() {
+                while (snow3D.length < state.snowCount) {
+                    snow3D.push(createSnowParticle3D(true));
+                }
+                if (snow3D.length > state.snowCount) {
+                    snow3D.length = state.snowCount;
+                }
+            }
+
+            // Khởi tạo từng câu chúc rơi như mưa trong không gian 3D
+            function createWish3D(randomY = false) {
+                const wishColors = ['#fef08a', '#f5d0fe', '#bae6fd', '#ffffff', '#fbcfe8', '#a5f3fc'];
+                return {
+                    text: WISH_MESSAGES[Math.floor(Math.random() * WISH_MESSAGES.length)],
+                    x: (Math.random() - 0.5) * 1450,
+                    y: randomY ? (Math.random() * 1150 - 480) : (560 + Math.random() * 280),
+                    z: (Math.random() - 0.5) * 1250,
+                    vy: -(34 + Math.random() * 32),
+                    swayAmp: 12 + Math.random() * 18,
+                    swayFreq: 0.45 + Math.random() * 0.75,
+                    phase: Math.random() * Math.PI * 2,
+                    baseFontSize: 16 + Math.random() * 9,
+                    color: wishColors[Math.floor(Math.random() * wishColors.length)]
+                };
+            }
+
+            function initFallingWishes() {
+                fallingWishes = [];
+                const wishCount = 24;
+                for (let i = 0; i < wishCount; i++) {
+                    fallingWishes.push(createWish3D(true));
+                }
+            }
+
+            function replayIntro() {
+                state.introTime = 0;
+                state.treeZOffset = 4200;
+                camera.targetDistance = 580;
+                camera.distance = 650;
+                camera.targetPitch = 0.22;
+            }
+
+            // =================================================================
+            // 3. BẢNG MÀU NGÂN HÀ THEO 4 CHẾ ĐỘ ĐÈN LED
+            // =================================================================
+            const AURORA_PALETTE = [
+                '#34d399', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fb7185', '#facc15'
+            ];
+
+            function getLedColor(index, t, phase) {
+                if (state.ledMode === 'gold') {
+                    const palette = ['#ffffff', '#fef9c3', '#fde047', '#fbbf24', '#f59e0b'];
+                    return palette[(index + Math.floor(phase * 4)) % palette.length];
+                }
+                if (state.ledMode === 'ice') {
+                    const palette = ['#ffffff', '#e0f2fe', '#7dd3fc', '#38bdf8', '#818cf8'];
+                    return palette[(index + Math.floor(phase * 4)) % palette.length];
+                }
+                if (state.ledMode === 'aurora') {
+                    const idx = Math.floor(t * 8 + phase * 2.5) % AURORA_PALETTE.length;
+                    return AURORA_PALETTE[idx < 0 ? idx + AURORA_PALETTE.length : idx];
+                }
+                const galaxyPalette = ['#ffffff', '#e879f9', '#c084fc', '#38bdf8', '#818cf8', '#fef08a'];
+                return galaxyPalette[(index + Math.floor(phase * 3)) % galaxyPalette.length];
+            }
+
+            function getTreeParticleColor(p) {
+                if (state.ledMode === 'gold') {
+                    return p.isStarCross ? '#ffffff' : (p.u > 0.5 ? '#fde047' : '#fbbf24');
+                }
+                if (state.ledMode === 'ice') {
+                    return p.isStarCross ? '#ffffff' : (p.u > 0.45 ? '#bae6fd' : '#38bdf8');
+                }
+                if (state.ledMode === 'aurora') {
+                    const idx = Math.floor(p.u * 8 + state.time * 0.9) % AURORA_PALETTE.length;
+                    return AURORA_PALETTE[idx];
+                }
+                return p.color;
+            }
+
+            // =================================================================
+            // 4. CÁC HÀM VẼ THÀNH PHẦN NGÂN HÀ (DẢI MILKY WAY, SAO 4 CÁNH, TUYẾT)
+            // =================================================================
+            function drawSpaceBackground(dt) {
+                const { width: w, height: h, introTime, time } = state;
+                if (w <= 0 || h <= 0) return;
+
+                // Vẽ nền vũ trụ & Dải Ngân Hà từ bộ đệm tĩnh (siêu nhanh)
+                if (spriteCache.bgCanvas && spriteCache.bgCanvas.width > 0 && spriteCache.bgCanvas.height > 0) {
+                    ctx.drawImage(spriteCache.bgCanvas, 0, 0, w, h);
+                } else {
+                    ctx.fillStyle = '#030410';
+                    ctx.fillRect(0, 0, w, h);
+                }
+
+                // Cường độ Warp-in khi Ngân Hà lao từ xa về (0s -> 2.75s)
+                let warpFactor = 0;
+                if (introTime < 2.75) {
+                    warpFactor = Math.sin((introTime / 2.75) * Math.PI) * 1.15;
+                }
+
+                // Vẽ hàng trăm ngôi sao nền vũ trụ (dùng fillRect cho hạt nhỏ nhanh hơn arc)
+                const cx = w * 0.5;
+                const cy = h * 0.5;
+                ctx.save();
+                for (let i = 0; i < spaceStars.length; i++) {
+                    const s = spaceStars[i];
+                    if (warpFactor > 0.01) {
+                        s.z -= dt * (1700 * warpFactor + 50);
+                        if (s.z < -950) s.z += 2400;
+                    }
+
+                    const depth = s.z + 1050;
+                    if (depth <= 20) continue;
+
+                    const scale = 520 / depth;
+                    const sx = cx + s.x * scale;
+                    const sy = cy - s.y * scale;
+                    if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+
+                    const alpha = Math.min(1, (0.35 + 0.65 * Math.sin(time * s.twinkleSpeed + s.twinkle)) * (1.25 - depth / 2700));
+
+                    if (warpFactor > 0.06) {
+                        const prevDepth = depth + 165 * warpFactor;
+                        const prevScale = 520 / prevDepth;
+                        const px = cx + s.x * prevScale;
+                        const py = cy - s.y * prevScale;
+
+                        ctx.strokeStyle = s.color;
+                        ctx.globalAlpha = Math.max(0.08, alpha * 0.85);
+                        ctx.lineWidth = Math.max(0.8, s.size * scale * 1.2);
+                        ctx.beginPath();
+                        ctx.moveTo(px, py);
+                        ctx.lineTo(sx, sy);
+                        ctx.stroke();
+                    } else {
+                        const r = Math.max(0.8, s.size * scale * 1.6);
+                        ctx.fillStyle = s.color;
+                        ctx.globalAlpha = Math.max(0.08, alpha);
+                        ctx.fillRect(sx - r * 0.5, sy - r * 0.5, r, r);
+                    }
+                }
+                ctx.restore();
+
+                // Sao băng lướt qua dải Ngân Hà
+                if (Math.random() < dt * 0.35 && shootingStars.length < 3) {
+                    shootingStars.push({
+                        x: Math.random() * w * 0.85 + w * 0.08,
+                        y: Math.random() * h * 0.35,
+                        vx: (Math.random() < 0.5 ? 1 : -1) * (340 + Math.random() * 260),
+                        vy: 130 + Math.random() * 140,
+                        life: 0,
+                        maxLife: 0.75 + Math.random() * 0.45
+                    });
+                }
+
+                for (let i = shootingStars.length - 1; i >= 0; i--) {
+                    const st = shootingStars[i];
+                    st.life += dt;
+                    if (st.life >= st.maxLife) {
+                        shootingStars.splice(i, 1);
+                        continue;
+                    }
+                    st.x += st.vx * dt;
+                    st.y += st.vy * dt;
+                    const alpha = Math.sin((st.life / st.maxLife) * Math.PI);
+                    const grad = ctx.createLinearGradient(st.x, st.y, st.x - st.vx * 0.16, st.y - st.vy * 0.16);
+                    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+                    grad.addColorStop(0.5, `rgba(216, 180, 254, ${alpha * 0.6})`);
+                    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                    ctx.save();
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(st.x, st.y);
+                    ctx.lineTo(st.x - st.vx * 0.16, st.y - st.vy * 0.16);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // Vẽ tia sáng sao 4 cánh lấp lánh
+            function drawStarCross(x, y, radius, color, alpha) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = alpha;
+                const len = radius * 3.8;
+
+                const g = ctx.createRadialGradient(x, y, 0.2, x, y, radius * 2.5);
+                g.addColorStop(0, '#ffffff');
+                g.addColorStop(0.4, color);
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(x, y, radius * 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = Math.max(0.7, radius * 0.35);
+                ctx.beginPath();
+                ctx.moveTo(x - len, y);
+                ctx.lineTo(x + len, y);
+                ctx.moveTo(x, y - len);
+                ctx.lineTo(x, y + len);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Vẽ bông tuyết tinh thể 6 cánh
+            function drawCrystalFlake(x, y, radius, rotation, alpha) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rotation);
+                ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
+                ctx.lineWidth = Math.max(0.8, radius * 0.22);
+                ctx.lineCap = 'round';
+
+                for (let i = 0; i < 6; i++) {
+                    ctx.rotate(Math.PI / 3);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, -radius * 1.45);
+                    ctx.moveTo(0, -radius * 0.75);
+                    ctx.lineTo(-radius * 0.38, -radius * 1.1);
+                    ctx.moveTo(0, -radius * 0.75);
+                    ctx.lineTo(radius * 0.38, -radius * 1.1);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Vẽ ngôi sao đỉnh 3D kèm tia sáng Lens Flare Ngân Hà
+            function drawTopStar3D(sx, sy, scale, ignite) {
+                const pulse = 1 + 0.14 * Math.sin(state.time * 4.0);
+                const rOuter = 26 * scale * ignite * pulse;
+                const rInner = 10.5 * scale * ignite * pulse;
+
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+
+                const haloR = rOuter * 5.5;
+                const halo = ctx.createRadialGradient(sx, sy, 1, sx, sy, haloR);
+                halo.addColorStop(0, `rgba(255, 255, 255, ${0.98 * ignite})`);
+                halo.addColorStop(0.22, `rgba(254, 240, 138, ${0.72 * ignite})`);
+                halo.addColorStop(0.5, `rgba(216, 180, 254, ${0.28 * ignite})`);
+                halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = halo;
+                ctx.beginPath();
+                ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
+                ctx.fill();
+
+                const flareLen = rOuter * 4.6;
+                const flareH = ctx.createLinearGradient(sx - flareLen, sy, sx + flareLen, sy);
+                flareH.addColorStop(0, 'rgba(192, 132, 252, 0)');
+                flareH.addColorStop(0.5, `rgba(255, 255, 255, ${0.9 * ignite})`);
+                flareH.addColorStop(1, 'rgba(192, 132, 252, 0)');
+                ctx.strokeStyle = flareH;
+                ctx.lineWidth = Math.max(1.2, 2.4 * scale);
+                ctx.beginPath();
+                ctx.moveTo(sx - flareLen, sy);
+                ctx.lineTo(sx + flareLen, sy);
+                ctx.stroke();
+
+                const flareV = ctx.createLinearGradient(sx, sy - flareLen * 0.8, sx, sy + flareLen * 0.8);
+                flareV.addColorStop(0, 'rgba(125, 211, 252, 0)');
+                flareV.addColorStop(0.5, `rgba(255, 255, 255, ${0.85 * ignite})`);
+                flareV.addColorStop(1, 'rgba(125, 211, 252, 0)');
+                ctx.strokeStyle = flareV;
+                ctx.beginPath();
+                ctx.moveTo(sx, sy - flareLen * 0.8);
+                ctx.lineTo(sx, sy + flareLen * 0.8);
+                ctx.stroke();
+
+                ctx.translate(sx, sy);
+                ctx.rotate(Math.sin(state.time * 1.4) * 0.14);
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                for (let i = 0; i < 10; i++) {
+                    const r = i % 2 === 0 ? rOuter : rInner;
+                    const a = (i * Math.PI) / 5 - Math.PI / 2;
+                    if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // =================================================================
+            // 5. VÒNG LẶP RENDER NGÂN HÀ 3D CHÍNH (60FPS)
+            // =================================================================
+            let lastTime = performance.now();
+
+            function animate(now) {
+                const dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+
+                // Tự động cập nhật lại nếu khung hiển thị ban đầu có kích thước 0
+                if (state.width <= 0 || state.height <= 0) {
+                    if (window.innerWidth > 0 && window.innerHeight > 0) {
+                        resize();
+                    } else {
+                        requestAnimationFrame(animate);
+                        return;
+                    }
+                }
+
+                state.time += dt;
+
+                // Khi còn đang ở sảnh mở quà: chỉ vẽ nền vũ trụ lấp lánh nhẹ nhàng để siêu mượt
+                if (!state.isOpened) {
+                    drawSpaceBackground(dt);
+                    requestAnimationFrame(animate);
+                    return;
+                }
+
+                state.introTime += dt;
+
+                // Giai đoạn 1: Xuất hiện từ rất xa ngay giữa màn hình và tiến lại gần (0s -> 2.8s)
+                const approachDuration = 2.8;
+                const approachProgress = clamp01(state.introTime / approachDuration);
+                const easedApproach = easeOutExpo(approachProgress);
+                state.treeZOffset = 4200 * (1 - easedApproach);
+
+                // Phụ đề trạng thái
+                if (state.introTime < 1.3) {
+                    phaseSubtitle.textContent = 'Xuất hiện từ không gian sâu ngay giữa màn hình...';
+                } else if (state.introTime < 3.6) {
+                    phaseSubtitle.textContent = 'Đang gom các điểm sao xoáy tụ thành hình cây thông...';
+                } else if (state.introTime < 5.4) {
+                    phaseSubtitle.textContent = 'Thắp sáng dải đèn LED xoắn ốc & ngôi sao đỉnh...';
+                } else {
+                    phaseSubtitle.textContent = 'Kéo để xoay 360° • Cuộn để thu phóng Ngân Hà';
+                }
+
+                // Xoay camera tự động
+                if (state.autoRotate && !pointer.isDragging) {
+                    camera.targetYaw += dt * 0.22;
+                }
+                camera.yaw += (camera.targetYaw - camera.yaw) * Math.min(1, dt * 7);
+                camera.pitch += (camera.targetPitch - camera.pitch) * Math.min(1, dt * 7);
+                camera.distance += (camera.targetDistance - camera.distance) * Math.min(1, dt * 5.5);
+                updateCameraTrig();
+
+                // 1. Vẽ nền vũ trụ & Dải Ngân Hà nền
+                drawSpaceBackground(dt);
+
+                // Vẽ lõi Ngân Hà phát sáng rực rỡ ngay tâm đáy cây thông
+                const coreProj = project3D(0, TREE_BASE_Y - 10, 0, state.treeZOffset);
+                if (coreProj) {
+                    const coreFade = easeOutCubic(clamp01(state.introTime / 2.2));
+                    const coreR = Math.max(40, 380 * coreProj.scale * (0.4 + 0.6 * coreFade));
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    const cg = ctx.createRadialGradient(coreProj.sx, coreProj.sy, 2, coreProj.sx, coreProj.sy, coreR);
+                    cg.addColorStop(0, `rgba(255, 255, 255, ${0.58 * coreFade})`);
+                    cg.addColorStop(0.25, `rgba(232, 121, 249, ${0.28 * coreFade})`);
+                    cg.addColorStop(0.58, `rgba(99, 102, 241, ${0.15 * coreFade})`);
+                    cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    ctx.fillStyle = cg;
+                    ctx.beginPath();
+                    ctx.arc(coreProj.sx, coreProj.sy, coreR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Vẽ các đám mây tinh vân mềm xoay theo đĩa Ngân Hà (dùng Sprite Cache siêu nhanh)
+                const galaxySpin = state.time * 0.18;
+                const diskExpand = easeOutCubic(clamp01((state.introTime - 1.6) / 2.2));
+
+                // Gom toàn bộ các đối tượng phát sáng cộng màu (lighter) vào MỘT khối duy nhất (không cần save/restore & không cần Z-sort)
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+
+                if (diskExpand > 0.02) {
+                    ctx.globalAlpha = 1;
+                    for (let i = 0; i < nebulaClouds.length; i++) {
+                        const c = nebulaClouds[i];
+                        const a = c.angle + galaxySpin;
+                        const r = c.radius * (0.35 + 0.65 * diskExpand);
+                        const proj = project3D(Math.cos(a) * r, c.y, Math.sin(a) * r, state.treeZOffset);
+                        if (!proj) continue;
+                        const cr = c.size * proj.scale * diskExpand;
+                        if (cr < 5) continue;
+                        const sprite = getNebulaSprite(c.color);
+                        ctx.drawImage(sprite, proj.sx - cr, proj.sy - cr, cr * 2, cr * 2);
+                    }
+                }
+
+                // 2. Các ngôi sao phân tán gom dần lại thành ĐĨA NGÂN HÀ 4 CÁNH TAY XOẮN ỐC
+                for (let i = 0; i < galaxyDiskStars.length; i++) {
+                    const gs = galaxyDiskStars[i];
+                    const a = gs.angle + galaxySpin * (1.25 - gs.distNorm * 0.5);
+                    const targetX = Math.cos(a) * gs.radius;
+                    const targetY = gs.y;
+                    const targetZ = Math.sin(a) * gs.radius;
+
+                    const gp = easeInOutCubic(clamp01((state.introTime - 0.35 - gs.gatherDelay) / 2.5));
+                    const swirl = (1 - gp) * 2.2;
+                    const cs = Math.cos(swirl);
+                    const sn = Math.sin(swirl);
+                    const rx = gs.startX * cs - gs.startZ * sn;
+                    const rz = gs.startX * sn + gs.startZ * cs;
+
+                    const x = rx + (targetX - rx) * gp;
+                    const y = gs.startY + (targetY - gs.startY) * gp;
+                    const z = rz + (targetZ - rz) * gp;
+
+                    const proj = project3D(x, y, z, state.treeZOffset);
+                    if (!proj) continue;
+
+                    const radius = Math.max(0.8, gs.size * proj.scale);
+                    const tw = 0.55 + 0.45 * Math.sin(state.time * gs.twinkleSpeed + gs.twinkle);
+                    ctx.globalAlpha = tw * (0.35 + 0.55 * gp);
+
+                    if (gs.isSparkle && radius > 1.35) {
+                        const sp = getStarCrossSprite(gs.color);
+                        const d = radius * 6.5;
+                        ctx.drawImage(sp, proj.sx - d * 0.5, proj.sy - d * 0.5, d, d);
+                    } else if (radius > 1.8) {
+                        const sp = getGlowSprite(gs.color);
+                        const d = radius * 3.2;
+                        ctx.drawImage(sp, proj.sx - d * 0.5, proj.sy - d * 0.5, d, d);
+                    } else {
+                        ctx.fillStyle = gs.color;
+                        const s = radius * 1.7;
+                        ctx.fillRect(proj.sx - s * 0.5, proj.sy - s * 0.5, s, s);
+                    }
+                }
+
+                // 3. Hàng nghìn điểm sao gom xoáy tụ lại thành hình CÂY THÔNG NGÂN HÀ
+                const treeSpin = state.time * 0.25;
+                for (let i = 0; i < treeParticles.length; i++) {
+                    const p = treeParticles[i];
+                    const a = p.baseAngle + treeSpin;
+                    const targetX = Math.cos(a) * p.baseR;
+                    const targetY = p.ty;
+                    const targetZ = Math.sin(a) * p.baseR;
+
+                    const gp = easeInOutCubic(clamp01((state.introTime - 0.25 - p.gatherDelay) / 2.65));
+                    const swirl = (1 - gp) * 3.1 * p.swirlSign;
+                    const cs = Math.cos(swirl);
+                    const sn = Math.sin(swirl);
+                    const rx = p.startX * cs - p.startZ * sn;
+                    const rz = p.startX * sn + p.startZ * cs;
+
+                    const x = rx + (targetX - rx) * gp;
+                    const y = p.startY + (targetY - p.startY) * gp;
+                    const z = rz + (targetZ - rz) * gp;
+
+                    const proj = project3D(x, y, z, state.treeZOffset);
+                    if (!proj) continue;
+
+                    const radius = Math.max(0.85, p.size * proj.scale);
+                    const tw = 0.5 + 0.5 * Math.sin(state.time * p.twinkleSpeed + p.twinkle);
+                    const color = getTreeParticleColor(p);
+                    ctx.globalAlpha = (0.45 + 0.55 * tw) * (0.4 + 0.6 * gp);
+
+                    if (p.isStarCross && radius > 1.25) {
+                        const sp = getStarCrossSprite(color);
+                        const d = radius * 7.0;
+                        ctx.drawImage(sp, proj.sx - d * 0.5, proj.sy - d * 0.5, d, d);
+                    } else if (radius > 1.7) {
+                        const sp = getGlowSprite(color);
+                        const d = radius * 3.4;
+                        ctx.drawImage(sp, proj.sx - d * 0.5, proj.sy - d * 0.5, d, d);
+                    } else {
+                        ctx.fillStyle = color;
+                        const s = radius * 1.7;
+                        ctx.fillRect(proj.sx - s * 0.5, proj.sy - s * 0.5, s, s);
+                    }
+                }
+
+                // 4. Dải đèn LED xoắn ốc kép Ngân Hà sáng dần từ gốc lên đỉnh (3.2s -> 5.3s)
+                const ledReveal = easeInOutQuad(clamp01((state.introTime - 3.2) / 2.1));
+                if (ledReveal > 0.005) {
+                    const chasePhase = state.time * state.ledSpeed * 5.2;
+                    const spinPhase = state.time * state.ledSpeed * 0.5;
+
+                    for (let i = 0; i < ledBulbs.length; i++) {
+                        const b = ledBulbs[i];
+                        if (b.t > ledReveal) continue;
+
+                        const angle = b.angle + spinPhase;
+                        const x = Math.cos(angle) * b.radius;
+                        const z = Math.sin(angle) * b.radius;
+                        const proj = project3D(x, b.y, z, state.treeZOffset);
+                        if (!proj) continue;
+
+                        const wave = 0.5 + 0.5 * Math.sin(b.t * 22 - chasePhase + b.stream * Math.PI);
+                        const color = getLedColor(b.index, b.t, state.time * state.ledSpeed);
+                        const bulbRadius = Math.max(1.4, (3.2 + wave * 2.8) * proj.scale);
+                        const alpha = 0.55 + 0.45 * wave;
+
+                        ctx.globalAlpha = alpha;
+                        const glowSprite = getGlowSprite(color);
+                        const glowD = bulbRadius * 6.8;
+                        ctx.drawImage(glowSprite, proj.sx - glowD * 0.5, proj.sy - glowD * 0.5, glowD, glowD);
+
+                        if (wave > 0.88 && bulbRadius > 1.8) {
+                            const crossSprite = getStarCrossSprite(color);
+                            const crossD = bulbRadius * 5.4;
+                            ctx.globalAlpha = alpha * 0.9;
+                            ctx.drawImage(crossSprite, proj.sx - crossD * 0.5, proj.sy - crossD * 0.5, crossD, crossD);
+                        }
+                    }
+                }
+
+                ctx.restore();
+
+                // 5. Ngôi sao đỉnh 3D thắp sáng khi dải đèn LED chạm đỉnh
+                const starIgnite = easeOutCubic(clamp01((state.introTime - 5.1) / 0.9));
+                if (starIgnite > 0.01) {
+                    const starProj = project3D(0, TREE_TOP_Y + 18, 0, state.treeZOffset);
+                    if (starProj) {
+                        drawTopStar3D(starProj.sx, starProj.sy, starProj.scale, starIgnite);
+                    }
+                }
+
+                // 6. Bông tuyết & tinh thể băng 3D rơi xuyên qua Ngân Hà
+                ctx.save();
+                for (let i = 0; i < snow3D.length; i++) {
+                    const fl = snow3D[i];
+                    fl.y += fl.vy * dt;
+                    fl.x += Math.sin(state.time * fl.driftFreq + fl.phase) * fl.driftAmp * dt;
+                    fl.rotation += fl.rotSpeed * dt;
+
+                    if (fl.y < -480) {
+                        Object.assign(fl, createSnowParticle3D(false));
+                    }
+
+                    const proj = project3D(fl.x, fl.y, fl.z);
+                    if (!proj) continue;
+
+                    const radius = Math.max(0.9, fl.size * proj.scale);
+                    const depthAlpha = clamp01(1.35 - proj.depth / (camera.distance + 1400));
+                    const alpha = 0.78 * depthAlpha;
+
+                    if (fl.isCrystal && radius > 1.8) {
+                        drawCrystalFlake(proj.sx, proj.sy, radius, fl.rotation, alpha);
+                    } else {
+                        ctx.fillStyle = `rgba(224, 242, 254, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(proj.sx, proj.sy, radius, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                ctx.restore();
+
+                // 7. Mưa lời chúc rơi từ trên xuống (dùng Sprite Cache -> bỏ hoàn toàn shadowBlur mỗi frame)
+                if (state.showWishes) {
+                    const wishIntroFade = easeOutCubic(clamp01((state.introTime - 1.4) / 1.5));
+                    if (wishIntroFade > 0.01) {
+                        ctx.save();
+                        for (let i = 0; i < fallingWishes.length; i++) {
+                            const w = fallingWishes[i];
+                            w.y += w.vy * dt;
+                            w.x += Math.sin(state.time * w.swayFreq + w.phase) * w.swayAmp * dt;
+
+                            if (w.y < -520) {
+                                Object.assign(w, createWish3D(false));
+                            }
+
+                            const proj = project3D(w.x, w.y, w.z);
+                            if (!proj) continue;
+
+                            const fontSize = Math.min(34, w.baseFontSize * proj.scale);
+                            if (fontSize < 7) continue;
+
+                            const topFade = clamp01((640 - w.y) / 160);
+                            const bottomFade = clamp01((w.y + 520) / 160);
+                            const depthFade = clamp01(1.3 - proj.depth / (camera.distance + 1500));
+                            const alpha = Math.min(0.95, topFade * bottomFade * depthFade * wishIntroFade);
+
+                            if (alpha > 0.03) {
+                                const sprite = getWishSprite(w.text, w.color);
+                                const scaleFactor = fontSize / sprite.baseSize;
+                                const drawW = sprite.canvas.width * scaleFactor;
+                                const drawH = sprite.canvas.height * scaleFactor;
+                                ctx.globalAlpha = alpha;
+                                ctx.drawImage(sprite.canvas, proj.sx - drawW * 0.5, proj.sy - drawH * 0.5, drawW, drawH);
+                            }
+                        }
+                        ctx.restore();
+                    }
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            // =================================================================
+            // 6. TƯƠNG TÁC CAMERA 3D (CHUỘT & CẢM ỨNG ĐA ĐIỂM)
+            // =================================================================
+            function setupCameraInteractions() {
+                canvas.addEventListener('mousedown', (e) => {
+                    pointer.isDragging = true;
+                    pointer.lastX = e.clientX;
+                    pointer.lastY = e.clientY;
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!pointer.isDragging) return;
+                    const dx = e.clientX - pointer.lastX;
+                    const dy = e.clientY - pointer.lastY;
+                    pointer.lastX = e.clientX;
+                    pointer.lastY = e.clientY;
+
+                    camera.targetYaw += dx * 0.0065;
+                    camera.targetPitch = Math.max(-1.15, Math.min(1.25, camera.targetPitch + dy * 0.0065));
+                });
+
+                window.addEventListener('mouseup', () => {
+                    pointer.isDragging = false;
+                });
+
+                // Cuộn chuột để thu phóng (hỗ trợ zoom rất xa tới 3200)
+                canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const zoomSpeed = 0.65 + camera.targetDistance * 0.0009;
+                    camera.targetDistance = Math.max(220, Math.min(3200, camera.targetDistance + e.deltaY * zoomSpeed));
+                }, { passive: false });
+
+                // Cảm ứng trên điện thoại (1 ngón xoay, 2 ngón chụm để zoom)
+                canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 1) {
+                        pointer.isDragging = true;
+                        pointer.lastX = e.touches[0].clientX;
+                        pointer.lastY = e.touches[0].clientY;
+                    } else if (e.touches.length === 2) {
+                        pointer.isDragging = false;
+                        const dx = e.touches[0].clientX - e.touches[1].clientX;
+                        const dy = e.touches[0].clientY - e.touches[1].clientY;
+                        pointer.pinchDist = Math.hypot(dx, dy);
+                    }
+                }, { passive: true });
+
+                canvas.addEventListener('touchmove', (e) => {
+                    if (e.touches.length === 1 && pointer.isDragging) {
+                        const dx = e.touches[0].clientX - pointer.lastX;
+                        const dy = e.touches[0].clientY - pointer.lastY;
+                        pointer.lastX = e.touches[0].clientX;
+                        pointer.lastY = e.touches[0].clientY;
+
+                        camera.targetYaw += dx * 0.0075;
+                        camera.targetPitch = Math.max(-1.15, Math.min(1.25, camera.targetPitch + dy * 0.0075));
+                    } else if (e.touches.length === 2) {
+                        const dx = e.touches[0].clientX - e.touches[1].clientX;
+                        const dy = e.touches[0].clientY - e.touches[1].clientY;
+                        const dist = Math.hypot(dx, dy);
+                        if (pointer.pinchDist > 0) {
+                            const delta = pointer.pinchDist - dist;
+                            const pinchSpeed = 1.6 + camera.targetDistance * 0.0018;
+                            camera.targetDistance = Math.max(220, Math.min(3200, camera.targetDistance + delta * pinchSpeed));
+                        }
+                        pointer.pinchDist = dist;
+                    }
+                }, { passive: true });
+
+                canvas.addEventListener('touchend', () => {
+                    pointer.isDragging = false;
+                    pointer.pinchDist = 0;
+                }, { passive: true });
+            }
+
+            // =================================================================
+            // 7. HỘP NHẠC GIÁNG SINH WEB AUDIO API (KHÔNG CẦN FILE ÂM THANH NGOÀI)
+            // =================================================================
+            let audioCtx = null;
+            let musicTimer = null;
+            let noteIndex = 0;
+
+            // Giai điệu Jingle Bells nhẹ nhàng kiểu hộp nhạc pha lê
+            const melody = [
+                [659.25, 0.35], [659.25, 0.35], [659.25, 0.7],
+                [659.25, 0.35], [659.25, 0.35], [659.25, 0.7],
+                [659.25, 0.35], [783.99, 0.35], [523.25, 0.5], [587.33, 0.25], [659.25, 0.9],
+                [698.46, 0.35], [698.46, 0.35], [698.46, 0.5], [698.46, 0.25],
+                [698.46, 0.35], [659.25, 0.35], [659.25, 0.35], [659.25, 0.35],
+                [659.25, 0.35], [587.33, 0.35], [587.33, 0.35], [659.25, 0.35],
+                [587.33, 0.65], [783.99, 0.75]
+            ];
+
+            function playBellNote(freq, duration) {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const overtone = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                overtone.type = 'triangle';
+                overtone.frequency.setValueAtTime(freq * 2, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + duration * 1.45);
+
+                const overGain = audioCtx.createGain();
+                overGain.gain.setValueAtTime(0.03, now);
+                overGain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+
+                osc.connect(gain);
+                overtone.connect(overGain);
+                overGain.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                overtone.start(now);
+                osc.stop(now + duration * 1.5);
+                overtone.stop(now + duration * 1.1);
+            }
+
+            function scheduleNextNote() {
+                if (!state.musicPlaying) return;
+                const [freq, dur] = melody[noteIndex % melody.length];
+                playBellNote(freq, dur);
+                noteIndex++;
+                musicTimer = setTimeout(scheduleNextNote, dur * 1000);
+            }
+
+            function toggleMusic() {
+                try {
+                    if (!audioCtx) {
+                        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                        audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                } catch (err) {
+                    console.warn('Trình duyệt không hỗ trợ Web Audio API:', err);
+                    return;
+                }
+
+                state.musicPlaying = !state.musicPlaying;
+                const icon = document.getElementById('musicIcon');
+                const label = document.getElementById('musicLabel');
+
+                if (state.musicPlaying) {
+                    icon.textContent = '🎵';
+                    label.textContent = 'Nhạc: Bật';
+                    scheduleNextNote();
+                } else {
+                    icon.textContent = '🔇';
+                    label.textContent = 'Nhạc: Tắt';
+                    if (musicTimer) {
+                        clearTimeout(musicTimer);
+                        musicTimer = null;
+                    }
+                }
+            }
+
+            // Âm thanh chuông pha lê lấp lánh khi mở hộp quà
+            function playGiftOpenChime() {
+                try {
+                    if (!audioCtx) {
+                        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                        audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    const chord = [523.25, 659.25, 783.99, 1046.5];
+                    chord.forEach((freq, idx) => {
+                        setTimeout(() => playBellNote(freq, 0.65), idx * 95);
+                    });
+                } catch (err) {
+                    // Bỏ qua nếu trình duyệt chặn audio
+                }
+            }
+
+            // =================================================================
+            // 8. GẮN SỰ KIỆN CHO SẢNH MỞ QUÀ & BẢNG ĐIỀU KHIỂN KÍNH MỜ
+            // =================================================================
+            function setupGiftLobby() {
+                const giftLobby = document.getElementById('giftLobby');
+                const giftBoxBtn = document.getElementById('giftBoxBtn');
+                const mainHeader = document.getElementById('mainHeader');
+                const desktopHint = document.getElementById('desktopHint');
+                const controlPanel = document.getElementById('controlPanel');
+                const backToLobbyBtn = document.getElementById('backToLobbyBtn');
+                let isAnimatingOpen = false;
+
+                giftBoxBtn.addEventListener('click', () => {
+                    if (isAnimatingOpen || state.isOpened) return;
+                    isAnimatingOpen = true;
+
+                    // Kích hoạt hiệu ứng bật nắp & bung sáng hộp quà
+                    giftBoxBtn.classList.add('gift-opening');
+                    playGiftOpenChime();
+
+                    // Tự động bật hộp nhạc Giáng Sinh nhẹ nhàng sau khi mở quà
+                    if (!state.musicPlaying) {
+                        setTimeout(() => {
+                            if (state.isOpened && !state.musicPlaying) toggleMusic();
+                        }, 850);
+                    }
+
+                    // Ẩn sảnh và khởi chạy màn xuất hiện Cây Thông Ngân Hà 3D
+                    setTimeout(() => {
+                        giftLobby.classList.add('opacity-0', 'pointer-events-none', 'scale-105');
+                        mainHeader.classList.remove('opacity-0');
+                        desktopHint.classList.remove('opacity-0');
+                        controlPanel.classList.remove('opacity-0', 'pointer-events-none');
+
+                        state.isOpened = true;
+                        replayIntro();
+                        isAnimatingOpen = false;
+                    }, 580);
+                });
+
+                // Nút quay lại sảnh mở quà bất cứ lúc nào
+                backToLobbyBtn.addEventListener('click', () => {
+                    state.isOpened = false;
+                    state.introTime = 0;
+                    giftBoxBtn.classList.remove('gift-opening');
+                    giftLobby.classList.remove('opacity-0', 'pointer-events-none', 'scale-105');
+                    mainHeader.classList.add('opacity-0');
+                    desktopHint.classList.add('opacity-0');
+                    controlPanel.classList.add('opacity-0', 'pointer-events-none');
+                });
+            }
+
+            function setupUIControls() {
+                const controlPanel = document.getElementById('controlPanel');
+                const panelHeader = document.getElementById('panelHeader');
+                const togglePanelIcon = document.getElementById('togglePanelIcon');
+                const panelBody = document.getElementById('panelBody');
+                let panelOpen = false;
+
+                function togglePanel() {
+                    panelOpen = !panelOpen;
+                    panelBody.classList.toggle('hidden', !panelOpen);
+                    panelHeader.classList.toggle('border-b', panelOpen);
+                    panelHeader.classList.toggle('border-white/10', panelOpen);
+                    controlPanel.classList.toggle('w-auto', !panelOpen);
+                    controlPanel.classList.toggle('w-52', panelOpen);
+                    controlPanel.classList.toggle('sm:w-56', panelOpen);
+                    togglePanelIcon.textContent = panelOpen ? '−' : '+';
+                }
+
+                panelHeader.addEventListener('click', togglePanel);
+                panelHeader.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        togglePanel();
+                    }
+                });
+
+                document.getElementById('replayIntroBtn').addEventListener('click', replayIntro);
+
+                // Chọn 4 chế độ đèn LED
+                const modeBtns = document.querySelectorAll('.led-mode-btn');
+                modeBtns.forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        state.ledMode = btn.dataset.mode;
+                        modeBtns.forEach((b) => {
+                            const active = b.dataset.mode === state.ledMode;
+                            b.className = active
+                                ? 'led-mode-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-sky-400/60 bg-sky-500/25 text-sky-100 transition-all active:scale-95'
+                                : 'led-mode-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 transition-all active:scale-95';
+                        });
+                    });
+                });
+
+                // Thanh trượt tốc độ LED
+                const ledSpeedSlider = document.getElementById('ledSpeedSlider');
+                const ledSpeedValue = document.getElementById('ledSpeedValue');
+                ledSpeedSlider.addEventListener('input', (e) => {
+                    state.ledSpeed = parseFloat(e.target.value);
+                    ledSpeedValue.textContent = `${state.ledSpeed.toFixed(1)}x`;
+                });
+
+                // Thanh trượt mật độ tuyết 3D
+                const snowCountSlider = document.getElementById('snowCountSlider');
+                const snowCountValue = document.getElementById('snowCountValue');
+                snowCountSlider.addEventListener('input', (e) => {
+                    state.snowCount = parseInt(e.target.value, 10);
+                    snowCountValue.textContent = state.snowCount;
+                    syncSnow3D();
+                });
+
+                // Bật / Tắt tự xoay camera
+                const autoRotateBtn = document.getElementById('autoRotateBtn');
+                const autoRotateLabel = document.getElementById('autoRotateLabel');
+                autoRotateBtn.addEventListener('click', () => {
+                    state.autoRotate = !state.autoRotate;
+                    autoRotateLabel.textContent = state.autoRotate ? 'Xoay: Bật' : 'Xoay: Tắt';
+                    autoRotateBtn.className = state.autoRotate
+                        ? 'flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-300/50 bg-sky-400/20 text-sky-100 transition-all active:scale-95'
+                        : 'flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/10 hover:bg-white/15 text-slate-300 transition-all active:scale-95';
+                });
+
+                // Bật / Tắt hộp nhạc Giáng Sinh
+                document.getElementById('musicToggleBtn').addEventListener('click', toggleMusic);
+
+                // Bật / Tắt Mưa lời chúc 3D
+                const wishToggleBtn = document.getElementById('wishToggleBtn');
+                const wishToggleLabel = document.getElementById('wishToggleLabel');
+                wishToggleBtn.addEventListener('click', () => {
+                    state.showWishes = !state.showWishes;
+                    wishToggleLabel.textContent = state.showWishes ? 'Lời chúc: Bật' : 'Lời chúc: Tắt';
+                    wishToggleBtn.className = state.showWishes
+                        ? 'w-full flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-fuchsia-300/50 bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-100 transition-all active:scale-95'
+                        : 'w-full flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/10 hover:bg-white/15 text-slate-300 transition-all active:scale-95';
+                });
+            }
+
+            // =================================================================
+            // 9. KHỞI CHẠY & TỰ ĐỘNG CO GIÃN CANVAS THEO MÀN HÌNH
+            // =================================================================
+            function resize() {
+                state.width = window.innerWidth || document.documentElement.clientWidth || 0;
+                state.height = window.innerHeight || document.documentElement.clientHeight || 0;
+                state.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+                if (state.width <= 0 || state.height <= 0) {
+                    spriteCache.bgCanvas = null;
+                    return;
+                }
+
+                canvas.width = Math.floor(state.width * state.dpr);
+                canvas.height = Math.floor(state.height * state.dpr);
+                ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+                // Tạo lại bộ đệm nền vũ trụ theo kích thước màn hình mới
+                buildBackgroundCache();
+
+                // Điều chỉnh góc nhìn nhẹ trên màn hình dọc (mobile)
+                camera.fov = state.width < 640 ? 580 : 740;
+            }
+
+            window.addEventListener('resize', resize);
+
+            window.onload = function () {
+                resize();
+                initSpaceStars();
+                initGalaxyAndTree3D();
+                syncSnow3D();
+                initFallingWishes();
+                setupCameraInteractions();
+                setupGiftLobby();
+                setupUIControls();
+                lastTime = performance.now();
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
